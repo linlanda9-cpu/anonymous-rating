@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>匿名评分</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.5}
+    .card{border:1px solid #e5e7eb;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+    label{display:block;margin:10px 0 6px;font-weight:600}
+    input[type="text"], textarea{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:10px}
+    button{padding:10px 14px;border:0;border-radius:12px;background:#111827;color:#fff;cursor:pointer}
+    .muted{color:#6b7280;font-size:13px}
+    .stars{display:flex;gap:6px;align-items:center}
+    .star{font-size:28px;cursor:pointer;user-select:none;filter:grayscale(1);opacity:.55}
+    .star.on{filter:none;opacity:1}
+  </style>
+</head>
+<body>
+  <h1 id="pageTitle">匿名评分</h1>
+  <p class="muted">无需登录。请勿填写个人敏感信息。</p>
+
+  <div class="card">
+    <label>评分对象（可修改）</label>
+    <input id="title" type="text" placeholder="例如：本次培训满意度" />
+    <label>星级（1-5）</label>
+    <div class="stars" id="stars"></div>
+    <label>匿名评论（可选）</label>
+    <textarea id="comment" rows="3" placeholder="一句建议/感受即可"></textarea>
+    <button id="submit">提交</button>
+    <p class="muted" id="msg"></p>
+  </div>
+
+<script>
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxXb75nmPaetk55xVs5trDRQI35t1KzoxSsw33o1ELgAO05Uss1WdjpJaUYfiRrjyM/exec"; // ← 替换
+  const starsEl = document.getElementById("stars");
+  const msgEl = document.getElementById("msg");
+  let rating = 0;
+
+  // 支持用链接参数预填标题：?t=XXX
+  const params = new URLSearchParams(location.search);
+  const preset = params.get("t");
+  if (preset) document.getElementById("title").value = preset;
+
+  function renderStars(){
+    starsEl.innerHTML = "";
+    for(let i=1;i<=5;i++){
+      const s = document.createElement("span");
+      s.textContent = "★";
+      s.className = "star" + (i<=rating ? " on" : "");
+      s.onclick = ()=>{ rating = i; renderStars(); };
+      starsEl.appendChild(s);
+    }
+  }
+  renderStars();
+
+  document.getElementById("submit").onclick = async ()=>{
+    msgEl.textContent = "";
+    const title = document.getElementById("title").value || "匿名评分";
+    const comment = document.getElementById("comment").value || "";
+    if(!rating){ msgEl.textContent = "请先选择星级。"; return; }
+
+    const payload = { title, rating, comment };
+    try{
+      const res = await fetch(SCRIPT_URL, {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify(payload)
+      });
+      const j = await res.json().catch(()=>({}));
+      if(res.ok && j.ok){
+        msgEl.textContent = "已提交，感谢！";
+        document.getElementById("comment").value = "";
+        rating = 0; renderStars();
+      } else {
+        msgEl.textContent = "提交失败：" + (j.error || res.status);
+      }
+    }catch(e){
+      msgEl.textContent = "网络错误：" + e.message;
+    }
+  };
+</script>
+</body>
+</html>
